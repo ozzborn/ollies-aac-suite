@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ollie's AAC Suite — Production</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #EEF4FF; color: #1A2332; padding: 24px; }
+    .wrap { max-width: 980px; margin: 0 auto; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .brand img { width: 64px; height: 64px; border-radius: 16px; object-fit: cover; box-shadow: 0 4px 10px rgba(0,0,0,0.12); }
+    .prod-pill { background: #2E7D32; color: #fff; font-weight: 800; padding: 6px 14px; border-radius: 999px; font-size: 13px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px; }
+    .card { background: #fff; border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 10px; border: 1px solid #D5E0F2; box-shadow: 0 4px 14px rgba(0,0,0,0.06); }
+    .card h2 { margin: 0; font-size: 20px; }
+    .meta { color: #5C6B82; font-size: 13px; line-height: 1.5; word-break: break-all; }
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 8px; font-size: 12px; font-weight: 800; background: #E3F2FD; color: #1565C0; width: fit-content; }
+    .qr-wrap { display: flex; justify-content: center; padding: 10px 0; }
+    .qr-wrap img { width: 170px; height: 170px; border-radius: 12px; border: 1px solid #D5E0F2; background: #fff; padding: 6px; }
+    .dl-btn { margin-top: auto; display: inline-block; text-align: center; background: #43A047; color: #fff; font-weight: 800; padding: 12px; border-radius: 10px; text-decoration: none; }
+    .dl-btn.disabled { background: #CFD8DC; color: #78909C; pointer-events: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <img src="./ollie_icon.jpg" alt="Ollie App Icon" />
+        <div>
+          <h1 style="margin:0;font-size:26px;">Ollie's AAC Suite</h1>
+          <div style="color:#5C6B82;font-size:14px;">Production OTA Releases & Direct QR Install</div>
+        </div>
+      </div>
+      <span class="prod-pill">● PRODUCTION CHANNEL</span>
+    </header>
+
+    <div class="grid" id="cards"></div>
+  </div>
+
+  <script>
+    const apps = [
+      { id: "ollies_app_kid", title: "ollies_app_kid", desc: "Kid Tablet Kiosk, Core 36, Food Menu & Watch" },
+      { id: "ollies_app_parent", title: "ollies_app_parent", desc: "Parent Control, Food/Allergies, QR & Timers" },
+      { id: "ollies_app_teacher", title: "ollies_app_teacher", desc: "Classroom Mute All, School Mode & Parent Notes" }
+    ];
+
+    async function load() {
+      const container = document.getElementById("cards");
+      for (const app of apps) {
+        const card = document.createElement("div");
+        card.className = "card";
+        try {
+          const res = await fetch(`./${app.id}/version.json?t=${Date.now()}`);
+          if (!res.ok) throw new Error("No release yet");
+          const data = await res.json();
+          const apkUrl = `${window.location.origin}/prod/${app.id}/${data.apkFile}`;
+          card.innerHTML = `
+            <span class="badge">v${data.versionName} (code ${data.versionCode})</span>
+            <h2>${app.title}</h2>
+            <div class="meta">${app.desc}</div>
+            <div class="qr-wrap">
+              <img src="/api/qr?data=${encodeURIComponent(apkUrl)}" alt="Scan to download ${app.title}" />
+            </div>
+            <div class="meta">
+              <strong>Published:</strong> ${new Date(data.publishedAt).toLocaleString()}<br/>
+              <strong>SHA-256:</strong> ${data.sha256.slice(0, 16)}…
+            </div>
+            <a class="dl-btn" href="./${app.id}/${data.apkFile}">Download Production APK</a>
+          `;
+        } catch {
+          card.innerHTML = `
+            <span class="badge">Not Published</span>
+            <h2>${app.title}</h2>
+            <div class="meta">${app.desc}</div>
+            <a class="dl-btn disabled" href="#">No Prod Build Found</a>
+          `;
+        }
+        container.appendChild(card);
+      }
+    }
+    load();
+  </script>
+</body>
+</html>

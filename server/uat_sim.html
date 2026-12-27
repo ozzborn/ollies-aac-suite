@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ollie's AAC — Web Simulator</title>
+  <style>
+    :root {
+      --bg: #EEF4FF;
+      --topbar: #FFFFFF;
+      --kid-bg: #F6F9FF;
+      --ctrl-bg: #FFFFFF;
+      --card-bg: #F0F4FA;
+      --border: #D5E0F2;
+      --text: #1A2332;
+      --muted: #5C6B82;
+      --btn-dark: #DCE6F7;
+      --btn-dark-text: #1A2332;
+      --input-bg: #FFFFFF;
+      --masked: #E2EAF6;
+      --yt-card: #FFFFFF;
+      --note-bg: #FFFFFF;
+    }
+    body.dark {
+      --bg: #0E0E0E;
+      --topbar: #1A1A1A;
+      --kid-bg: #121212;
+      --ctrl-bg: #181818;
+      --card-bg: #222222;
+      --border: #2C2C2C;
+      --text: #FFFFFF;
+      --muted: #B0BEC5;
+      --btn-dark: #333333;
+      --btn-dark-text: #FFFFFF;
+      --input-bg: #121212;
+      --masked: #1E1E1E;
+      --yt-card: #1C1C1C;
+      --note-bg: #141414;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; background: var(--topbar); border-bottom: 1px solid var(--border); gap: 10px; flex-wrap: wrap; }
+    .topbar a { color: #1976D2; text-decoration: none; font-weight: 800; }
+    body.dark .topbar a { color: #90CAF9; }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tab { background: var(--btn-dark); color: var(--btn-dark-text); border: none; padding: 8px 14px; border-radius: 10px; cursor: pointer; font-weight: 700; }
+    .tab.active { background: #42A5F5; color: #111; }
+    .workspace { flex: 1; display: flex; overflow: hidden; }
+    .kid-pane { position: relative; flex: 2; display: flex; flex-direction: column; padding: 16px; background: var(--kid-bg); overflow: hidden; }
+    .ctrl-pane { flex: 1; min-width: 340px; max-width: 440px; background: var(--ctrl-bg); border-left: 1px solid var(--border); padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+    .ctrl-pane.hidden { display: none; }
+    .status-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 13px; color: var(--muted); }
+    .pill { padding: 4px 10px; border-radius: 999px; font-weight: 800; font-size: 12px; }
+    .pill.locked { background: #FF8A80; color: #111; }
+    .pill.unlocked { background: #81C784; color: #111; }
+    .home-grid { flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 16px; }
+    .tile { border-radius: 22px; display: flex; align-items: center; justify-content: center; font-size: 38px; font-weight: 900; color: #1A2332; cursor: pointer; user-select: none; border: 3px solid rgba(0,0,0,0.06); box-shadow: 0 6px 14px rgba(0,0,0,0.08); transition: transform 0.08s; }
+    .tile:active { transform: scale(0.97); }
+    .tile.disabled { background: var(--masked) !important; color: var(--muted) !important; cursor: not-allowed; box-shadow: none; }
+    .core-grid { flex: 1; display: grid; grid-template-columns: repeat(6, 1fr); grid-template-rows: repeat(6, 1fr); gap: 8px; }
+    .core-grid-10 { flex: 1; display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(2, 1fr); gap: 14px; }
+    .word-btn { border-radius: 14px; border: 2px solid rgba(0,0,0,0.06); font-size: 17px; font-weight: 800; color: #111; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.06); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+    .word-btn.large { font-size: 26px; border-radius: 20px; gap: 8px; }
+    .word-icon { font-size: 26px; line-height: 1.1; }
+    .word-btn.large .word-icon { font-size: 52px; }
+    .allergy-banner { background: #FFEBEE; color: #B71C1C; border: 2px solid #EF9A9A; border-radius: 14px; padding: 12px 16px; font-size: 17px; font-weight: 900; margin-bottom: 12px; display: flex; align-items: center; gap: 10px; }
+    .food-grid { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; align-content: start; overflow-y: auto; }
+    .needs-grid { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .go-grid { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: 1fr 1fr; gap: 16px; }
+    .watch-grid { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px; overflow-y: auto; align-content: start; padding-bottom: 12px; }
+    .yt-card { background: var(--yt-card); border-radius: 16px; overflow: hidden; cursor: pointer; border: 2px solid var(--border); display: flex; flex-direction: column; text-align: left; padding: 0; color: var(--text); box-shadow: 0 4px 12px rgba(0,0,0,0.07); transition: transform 0.1s, border-color 0.1s; }
+    .yt-card:hover { border-color: #FF5252; transform: translateY(-2px); }
+    .yt-thumb-wrap { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; overflow: hidden; }
+    .yt-thumb { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .yt-play-badge { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(255, 0, 0, 0.92); color: #fff; width: 56px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; box-shadow: 0 4px 12px rgba(0,0,0,0.4); }
+    .yt-info { padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+    .yt-title { font-size: 17px; font-weight: 800; color: var(--text); }
+    .yt-sub { font-size: 12px; color: var(--muted); }
+    .back-btn { background: var(--btn-dark); color: var(--btn-dark-text); border: none; padding: 10px 18px; border-radius: 12px; font-size: 16px; font-weight: 800; cursor: pointer; }
+    .card { background: var(--card-bg); padding: 14px; border-radius: 14px; display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--border); }
+    .card h3 { margin: 0; font-size: 15px; color: var(--text); }
+    .row { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+    .chip-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .chip { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--input-bg); color: var(--text); font-weight: 700; cursor: pointer; font-size: 13px; }
+    .chip.active { background: #42A5F5; color: #111; border-color: #42A5F5; }
+    .btn { flex: 1; padding: 9px 12px; border: none; border-radius: 10px; font-weight: 800; cursor: pointer; background: #42A5F5; color: #111; }
+    .btn.red { background: #EF5350; color: #fff; }
+    .btn.green { background: #66BB6A; color: #111; }
+    .btn.purple { background: #7E57C2; color: #fff; }
+    .btn.dark { background: var(--btn-dark); color: var(--btn-dark-text); }
+    input, textarea { width: 100%; padding: 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--input-bg); color: var(--text); }
+    .progress { width: 100%; height: 10px; background: var(--border); border-radius: 6px; overflow: hidden; margin-bottom: 12px; }
+    .progress-fill { height: 100%; background: #66BB6A; transition: width 0.5s linear; }
+    .note-item { background: var(--note-bg); padding: 8px 10px; border-radius: 8px; font-size: 13px; border-left: 4px solid #42A5F5; color: var(--text); }
+    .vid-row { display: flex; align-items: center; gap: 10px; background: var(--note-bg); padding: 8px; border-radius: 10px; border: 1px solid var(--border); }
+    .vid-row img { width: 64px; height: 36px; border-radius: 6px; object-fit: cover; }
+    .qr-modal { position: fixed; inset: 0; background: rgba(0,0,0,0.65); display: none; align-items: center; justify-content: center; z-index: 1000; }
+    .qr-modal.open { display: flex; }
+    .qr-box { background: var(--ctrl-bg); color: var(--text); padding: 22px; border-radius: 18px; max-width: 340px; width: 90%; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; border: 1px solid var(--border); box-shadow: 0 12px 32px rgba(0,0,0,0.35); }
+    .qr-box img { width: 240px; height: 240px; background: #fff; padding: 10px; border-radius: 12px; }
+    .call-popup { position: absolute; bottom: 18px; right: 18px; width: 260px; background: #1A2332; color: #fff; border-radius: 18px; overflow: hidden; box-shadow: 0 12px 32px rgba(0,0,0,0.45); border: 3px solid #42A5F5; z-index: 500; }
+    .call-header { background: #1976D2; padding: 8px 12px; font-size: 13px; font-weight: 800; display: flex; justify-content: space-between; align-items: center; }
+    .call-body { height: 150px; background: #0D1117; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <a href="./">← UAT Portal</a>
+    <div class="tabs">
+      <button class="tab active" onclick="setMode('parent', this)">Kid + Parent</button>
+      <button class="tab" onclick="setMode('teacher', this)">Kid + Teacher</button>
+      <button class="tab" onclick="setMode('kid', this)">Kid Fullscreen</button>
+    </div>
+    <button class="tab" id="themeBtn" onclick="toggleTheme()">🌙 Dark Mode</button>
+  </div>
+
+  <div class="qr-modal" id="qrModal" onclick="if(event.target===this)closeQr()">
+    <div class="qr-box">
+      <h3 id="qrTitle" style="margin:0;"></h3>
+      <img id="qrImg" alt="QR Code" />
+      <div id="qrSub" style="font-size:12px;color:var(--muted);word-break:break-all;"></div>
+      <button class="btn" style="width:100%;" onclick="closeQr()">Close</button>
+    </div>
+  </div>
+
+  <div class="workspace">
+    <div class="kid-pane" id="kidPane"></div>
+    <div class="ctrl-pane" id="ctrlPane"></div>
+  </div>
+
+  <script>
+    const CORE36 = [
+      ["i","I","#FFF176","🙋"],["want","want","#A5D6A7","🤲"],["do","do","#A5D6A7","⚡"],["stop","stop","#FFAB91","🛑"],["more","more","#80DEEA","➕"],["what","what","#CE93D8","❓"],
+      ["you","you","#FFF176","👉"],["go","go","#A5D6A7","🟢"],["put","put","#A5D6A7","📥"],["not","not","#FFAB91","🚫"],["good","good","#80DEEA","👍"],["where","where","#CE93D8","🗺️"],
+      ["he","he","#FFF176","👦"],["like","like","#A5D6A7","❤️"],["get","get","#A5D6A7","✊"],["finished","all done","#FFAB91","✅"],["different","different","#80DEEA","🔀"],["who","who","#CE93D8","👤"],
+      ["she","she","#FFF176","👧"],["help","help","#A5D6A7","🤝"],["make","make","#A5D6A7","🛠️"],["in","in","#90CAF9","📦"],["same","same","#80DEEA","👯"],["when","when","#CE93D8","⏰"],
+      ["it","it","#FFF176","🧸"],["look","look","#A5D6A7","👀"],["turn","turn","#A5D6A7","🔄"],["on","on","#90CAF9","🔛"],["all","all","#80DEEA","🌐"],["why","why","#CE93D8","🤔"],
+      ["that","that","#FFF176","☝️"],["open","open","#A5D6A7","📖"],["can","can","#A5D6A7","💪"],["up","up","#90CAF9","⬆️"],["some","some","#80DEEA","🤏"],["here","here","#CE93D8","📍"]
+    ];
+    const STARTER10 = new Set(["i","want","more","go","stop","help","not","finished","open","like"]);
+    const GO_PLACES = [
+      ["park","Park","I want to go to the park","#A5D6A7","🛝"],
+      ["friends","Friends","I want to see friends","#FFF59D","👫"],
+      ["outside","Outside","I want to go outside","#80DEEA","🌳"],
+      ["car","Car Ride","I want to go in the car","#90CAF9","🚗"],
+      ["home","Home","I want to go home","#FFAB91","🏠"],
+      ["store","Store","I want to go to the store","#CE93D8","🛒"]
+    ];
+
+    const state = {
+      mode: "parent",
+      parentTab: "controls",
+      dark: false,
+      screen: "home",
+      videoCallActive: false,
+      selectedStudentId: "ollie",
+      students: [
+        { id: "ollie", name: "Ollie", locked: true, qrLocked: false, schoolMode: false, volume: 80, muted: false, keepTtsOnMute: true, notes: [], allergyInfo: "No peanuts or tree nuts", foods: [{name:"Chicken",emoji:"🍗"},{name:"Crackers",emoji:"🍘"},{name:"Apple",emoji:"🍎"},{name:"Banana",emoji:"🍌"},{name:"Pasta",emoji:"🍝"},{name:"Pizza",emoji:"🍕"}] },
+        { id: "maya", name: "Maya", locked: true, qrLocked: true, schoolMode: false, volume: 70, muted: false, keepTtsOnMute: true, notes: [], allergyInfo: "Dairy-free", foods: [{name:"Apple",emoji:"🍎"},{name:"Pretzels",emoji:"🥨"},{name:"Grapes",emoji:"🍇"}] }
+      ],
+      maxMinutes: 15,
+      maxVideos: 2,
+      remainingSec: 900,
+      videosWatched: 0,
+      activeVideo: null,
+      unmasked: new Set(),
+      videos: [],
+      pendingVideos: []
+    };
+
+    let timerHandle = null;
+    let currentAudio = null;
+    let pendingFoodPhoto = null;
+
+    function curStudent() { return state.students.find(s => s.id === state.selectedStudentId) || state.students[0]; }
+    function toggleTheme() {
+      state.dark = !state.dark;
+      document.body.classList.toggle("dark", state.dark);
+      document.getElementById("themeBtn").textContent = state.dark ? "☀️ Light Mode" : "🌙 Dark Mode";
+    }
+
+    function speak(text) {
+      const s = curStudent();
+      if (s.muted && !s.keepTtsOnMute) return;
+      const file = text.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") + ".mp3";
+      if (currentAudio) { currentAudio.pause(); currentAudio.currentTime = 0; }
+      currentAudio = new Audio(`./audio/${file}`);
+      currentAudio.volume = s.volume / 100;
+      currentAudio.play().catch(() => {
+        currentAudio = new Audio(`/api/tts?text=${encodeURIComponent(text)}`);
+        currentAudio.volume = s.volume / 100;
+        currentAudio.play().catch(() => {
+          if (!("speechSynthesis" in window)) return;
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(text);
+          u.volume = s.volume / 100;
+          window.speechSynthesis.speak(u);
+        });
+      });
+    }
+
+    function setMode(m, btn) {
+      state.mode = m;
+      document.querySelectorAll(".tabs .tab").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      render();
+    }
+
+    function selectStudent(id) {
+      state.selectedStudentId = id;
+      if (curStudent().schoolMode && state.screen === "watch") state.screen = "home";
+      render();
+    }
+
+    function openScreen(s) {
+      if (s === "watch" && curStudent().schoolMode) return;
+      clearInterval(timerHandle);
+      state.screen = s;
+      state.activeVideo = null;
+      if (s === "watch") {
+        state.remainingSec = state.maxMinutes * 60;
+        state.videosWatched = 0;
+        if (state.maxMinutes > 0) timerHandle = setInterval(() => {
+          state.remainingSec--;
+          if (state.remainingSec <= 0) {
+            clearInterval(timerHandle);
+            speak("All done watching");
+            state.screen = "home";
+            renderKid();
+            return;
+          }
+          const mins = Math.floor(state.remainingSec / 60);
+          const secs = String(state.remainingSec % 60).padStart(2, "0");
+          const pct = Math.max(0, (state.remainingSec / (state.maxMinutes * 60)) * 100);
+          const tEl = document.getElementById("watchTimerText");
+          const pEl = document.getElementById("watchProgressFill");
+          if (tEl) tEl.innerHTML = `Videos: ${state.videosWatched} / ${state.maxVideos} &nbsp;•&nbsp; Time left: ${mins}:${secs}`;
+          if (pEl) pEl.style.width = `${pct}%`;
+        }, 1000);
+      }
+      renderKid();
+    }
+
+    function playVideo(vid) { state.activeVideo = vid; renderKid(); }
+    function finishVideo() {
+      state.videosWatched++;
+      state.activeVideo = null;
+      if (state.maxVideos > 0 && state.videosWatched >= state.maxVideos) {
+        clearInterval(timerHandle);
+        speak("All done watching");
+        state.screen = "home";
+      }
+      renderKid();
+    }
+
+    function renderKid() {
+      const el = document.getElementById("kidPane");
+      const st = curStudent();
+      const volText = st.muted ? (st.keepTtsOnMute ? "🔇 Watch Muted (AAC On)" : "🔇 Muted") : `🔊 ${st.volume}%`;
+      const statusHtml = `
+        <div class="status-bar">
+          <div>
+            <strong style="margin-right:8px;color:var(--text);">${st.name}'s Tablet</strong>
+            <span class="pill ${st.locked ? 'locked' : 'unlocked'}">${st.locked ? 'KIOSK LOCKED' : 'UNLOCKED'}</span>
+            ${st.qrLocked ? '<span class="pill" style="background:#90A4AE;color:#111;margin-left:6px;">QR LOCKED</span>' : ''}
+          </div>
+          <div>${volText}</div>
+        </div>
+      `;
+
+      if (state.screen === "home") {
+        el.innerHTML = statusHtml + `
+          <div class="home-grid">
+            <button class="tile ${st.schoolMode ? 'disabled' : ''}" style="background:#FFAB91" onclick="openScreen('watch')">${st.schoolMode ? 'Watch (School Mode)' : '▶ Watch'}</button>
+            <button class="tile" style="background:#FFE082" onclick="openScreen('needs')">🍎 Needs</button>
+            <button class="tile" style="background:#A5D6A7" onclick="openScreen('words')">💬 Words</button>
+            <button class="tile" style="background:#90CAF9" onclick="openScreen('go')">🚗 Go</button>
+          </div>
+        `;
+      } else if (state.screen === "needs") {
+        el.innerHTML = statusHtml + `
+          <div class="row" style="margin-bottom:12px;"><button class="back-btn" onclick="openScreen('home')">🏠 Home</button><h2 style="margin:0;">Needs</h2><div></div></div>
+          <div class="needs-grid">
+            <button class="tile" style="background:#FFE082" onclick="openScreen('food')">🍎 Food</button>
+            <button class="tile" style="background:#81D4FA" onclick="speak('I want a drink')">🥤 Drink</button>
+            <button class="tile" style="background:#A5D6A7" onclick="speak('I need the bathroom')">🚽 Bathroom</button>
+          </div>
+        `;
+      } else if (state.screen === "food") {
+        el.innerHTML = statusHtml + `
+          <div class="row" style="margin-bottom:12px;"><button class="back-btn" onclick="openScreen('needs')">← Needs</button><h2 style="margin:0;">Food Menu</h2><div></div></div>
+          ${st.allergyInfo ? `<div class="allergy-banner"><span>⚠️</span><span>ALLERGY FYI: ${st.allergyInfo}</span></div>` : ''}
+          <div class="food-grid">
+            ${st.foods.map(f => `<button class="tile" style="background:#FFE082;height:160px;font-size:22px;flex-direction:column;gap:6px;padding:8px;overflow:hidden;" onclick="speak('I want ${f.name}')">${f.photo ? `<img src="${f.photo}" style="width:100%;height:105px;object-fit:cover;border-radius:12px;" />` : `<span style="font-size:44px;">${f.emoji}</span>`}<span>${f.name}</span></button>`).join("")}
+          </div>
+        `;
+      } else if (state.screen === "go") {
+        el.innerHTML = statusHtml + `
+          <div class="row" style="margin-bottom:12px;"><button class="back-btn" onclick="openScreen('home')">🏠 Home</button><h2 style="margin:0;">Go</h2><div></div></div>
+          <div class="go-grid">
+            ${GO_PLACES.map(p => `<button class="tile" style="background:${p[3]};font-size:26px;flex-direction:column;gap:6px;" onclick="speak('${p[2]}')"><span style="font-size:44px;">${p[4]}</span><span>${p[1]}</span></button>`).join("")}
+          </div>
+        `;
+      } else if (state.screen === "words") {
+        const isStarter = state.unmasked.size > 0;
+        const visibleWords = isStarter ? CORE36.filter(w => state.unmasked.has(w[0])) : CORE36;
+        el.innerHTML = statusHtml + `
+          <div class="row" style="margin-bottom:10px;"><button class="back-btn" onclick="openScreen('home')">🏠 Home</button><h2 style="margin:0;">${isStarter ? 'Starter 10 Words (Large Targets)' : 'Universal Core 36'}</h2><div></div></div>
+          <div class="${isStarter ? 'core-grid-10' : 'core-grid'}">
+            ${visibleWords.map(w => `<button class="word-btn ${isStarter ? 'large' : ''}" style="background:${w[2]}" onclick="speak('${w[1]}')"><span class="word-icon">${w[3]}</span><span>${w[1]}</span></button>`).join("")}
+          </div>
+        `;
+      } else if (state.screen === "watch") {
+        const mins = Math.floor(state.remainingSec / 60);
+        const secs = String(state.remainingSec % 60).padStart(2, "0");
+        const pct = Math.max(0, (state.remainingSec / (state.maxMinutes * 60)) * 100);
+        if (!state.activeVideo) {
+          el.innerHTML = statusHtml + `
+            <div class="row" style="margin-bottom:8px;">
+              <button class="back-btn" onclick="openScreen('home')">🏠 Home</button>
+              <strong id="watchTimerText">${state.maxMinutes === 0 && state.maxVideos === 0 ? "∞ Unlimited Watch" : `Videos: ${state.videosWatched} / ${state.maxVideos} &nbsp;•&nbsp; Time left: ${mins}:${secs}`}</strong>
+            </div>
+            ${state.maxMinutes > 0 ? `<div class="progress"><div class="progress-fill" id="watchProgressFill" style="width:${pct}%"></div></div>` : ""}
+            ${state.videos.length === 0 ? '<div style="flex:1;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:20px;font-weight:700;">No approved videos yet. Add or approve one in ollies_app_parent.</div>' : `<div class="watch-grid">
+              ${state.videos.map((v, i) => `
+                <button class="yt-card" onclick="playVideo(state.videos[${i}])">
+                  <div class="yt-thumb-wrap">
+                    <img class="yt-thumb" src="https://img.youtube.com/vi/${v.id}/mqdefault.jpg" alt="${v.title}" />
+                    <div class="yt-play-badge">▶</div>
+                  </div>
+                  <div class="yt-info">
+                    <div class="yt-title">${v.title}</div>
+                    <div class="yt-sub">Approved Video</div>
+                  </div>
+                </button>
+              `).join("")}
+            </div>`}
+          `;
+        } else {
+          el.innerHTML = statusHtml + `
+            <div class="row" style="margin-bottom:8px;">
+              <button class="back-btn" onclick="state.activeVideo=null;renderKid()">← Videos</button>
+              <strong id="watchTimerText">${state.maxMinutes === 0 && state.maxVideos === 0 ? "∞ Unlimited Watch" : `Videos: ${state.videosWatched} / ${state.maxVideos} &nbsp;•&nbsp; Time left: ${mins}:${secs}`}</strong>
+              <button class="back-btn" style="background:#EF5350;color:#fff;" onclick="finishVideo()">Simulate Video End</button>
+            </div>
+            ${state.maxMinutes > 0 ? `<div class="progress"><div class="progress-fill" id="watchProgressFill" style="width:${pct}%"></div></div>` : ""}
+            <iframe style="flex:1;width:100%;border:none;border-radius:14px;background:#000;"
+              src="https://www.youtube.com/embed/${state.activeVideo.id}?autoplay=1&controls=0&rel=0&mute=${st.muted ? 1 : 0}"
+              referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media"></iframe>
+          `;
+        }
+      }
+
+      if (state.videoCallActive) {
+        el.innerHTML += `
+          <div class="call-popup">
+            <div class="call-header">
+              <span>📹 Parent Video Check-In</span>
+              <span style="color:#81C784;">● LIVE</span>
+            </div>
+            <div class="call-body">
+              <div style="font-size:44px;">👋</div>
+              <div style="font-size:14px;font-weight:700;">Mom / Dad Connected</div>
+              <div style="font-size:11px;color:#90CAF9;">2-Way Audio & Video Active</div>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function extractYtId(input) {
+      const t = input.trim();
+      const m1 = t.match(/[?&]v=([a-zA-Z0-9_-]{11})/);
+      if (m1) return m1[1];
+      const m2 = t.match(/youtu\.be\/([a-zA-Z0-9_-]{11})/);
+      if (m2) return m2[1];
+      return t;
+    }
+
+    function applyWatchLimits() {
+      state.maxMinutes = Math.max(1, +document.getElementById("minsIn").value || 15);
+      state.maxVideos = Math.max(1, +document.getElementById("vidsIn").value || 2);
+      state.remainingSec = state.maxMinutes * 60;
+      if (state.screen === "watch") openScreen("watch");
+      render();
+    }
+
+    function removeWatchLimits() {
+      clearInterval(timerHandle);
+      state.maxMinutes = 0;
+      state.maxVideos = 0;
+      state.remainingSec = 0;
+      render();
+    }
+
+    function addParentVideo() {
+      const id = extractYtId(document.getElementById("pVidUrl").value);
+      const title = document.getElementById("pVidTitle").value.trim() || "New Video";
+      if (!id) return;
+      if (!state.videos.some(v => v.id === id)) state.videos.push({ id, title });
+      render();
+    }
+
+    function removeParentVideo(id) {
+      state.videos = state.videos.filter(v => v.id !== id);
+      render();
+    }
+
+    function suggestTeacherVideo() {
+      const id = extractYtId(document.getElementById("tVidUrl").value);
+      const title = document.getElementById("tVidTitle").value.trim() || "Teacher Video";
+      const from = document.getElementById("tName").value.trim() || "Teacher";
+      if (!id) return;
+      state.pendingVideos.push({ id, title, from });
+      document.getElementById("tVidUrl").value = "";
+      document.getElementById("tVidTitle").value = "";
+      alert("Video sent to Parent for approval!");
+      renderCtrl();
+    }
+
+    function approveVideo(idx) {
+      const v = state.pendingVideos.splice(idx, 1)[0];
+      if (v && !state.videos.some(x => x.id === v.id)) state.videos.push({ id: v.id, title: v.title });
+      render();
+    }
+
+    function rejectVideo(idx) { state.pendingVideos.splice(idx, 1); renderCtrl(); }
+
+    function renderCtrl() {
+      const pane = document.getElementById("ctrlPane");
+      if (state.mode === "kid") { pane.classList.add("hidden"); return; }
+      pane.classList.remove("hidden");
+      const st = curStudent();
+      const studentChips = `<div class="chip-row">${state.students.map(s => `<button class="chip ${s.id === st.id ? 'active' : ''}" onclick="selectStudent('${s.id}')">${s.name} (${s.notes.length})</button>`).join("")}</div>`;
+
+      if (state.mode === "parent") {
+        const pendingBadge = state.pendingVideos.length ? ` (${state.pendingVideos.length})` : "";
+        const subTabs = `
+          <div class="row">
+            <button class="tab ${state.parentTab === 'controls' ? 'active' : ''}" style="flex:1;" onclick="state.parentTab='controls';renderCtrl()">Controls</button>
+            <button class="tab ${state.parentTab === 'videos' ? 'active' : ''}" style="flex:1;" onclick="state.parentTab='videos';renderCtrl()">Allowed Videos${pendingBadge}</button>
+          </div>
+        `;
+
+        if (state.parentTab === "videos") {
+          pane.innerHTML = `
+            <h2 style="margin:0;">ollies_app_parent</h2>
+            ${subTabs}
+            ${state.pendingVideos.length ? `
+              <div class="card" style="border-color:#FFB74D;">
+                <h3>⏳ Pending Teacher Approvals (${state.pendingVideos.length})</h3>
+                ${state.pendingVideos.map((v, i) => `
+                  <div class="vid-row">
+                    <img src="https://img.youtube.com/vi/${v.id}/mqdefault.jpg" />
+                    <div style="flex:1;min-width:0;">
+                      <div style="font-weight:800;font-size:13px;">${v.title}</div>
+                      <div style="font-size:11px;color:var(--muted);">From ${v.from}</div>
+                    </div>
+                    <button class="btn green" style="flex:0 0 auto;padding:6px 10px;" onclick="approveVideo(${i})">✓</button>
+                    <button class="btn red" style="flex:0 0 auto;padding:6px 10px;" onclick="rejectVideo(${i})">✕</button>
+                  </div>
+                `).join("")}
+              </div>
+            ` : ''}
+            <div class="card">
+              <h3>⏱️ Watch Timer & Limits ${state.maxMinutes === 0 ? '(Unlimited)' : ''}</h3>
+              <div class="row">
+                <div style="flex:1;">
+                  <div style="font-size:12px;color:var(--muted);margin-bottom:4px;">Max Minutes</div>
+                  <input id="minsIn" type="number" min="1" value="${state.maxMinutes || 15}" />
+                </div>
+                <div style="flex:1;">
+                  <div style="font-size:12px;color:var(--muted);margin-bottom:4px;">Max Videos</div>
+                  <input id="vidsIn" type="number" min="1" value="${state.maxVideos || 2}" />
+                </div>
+              </div>
+              <div class="row">
+                <button class="btn" onclick="applyWatchLimits()">Apply Limits</button>
+                <button class="btn dark" onclick="removeWatchLimits()">Remove Timer</button>
+              </div>
+            </div>
+            <div class="card">
+              <h3>Add Allowed Video</h3>
+              <input id="pVidTitle" placeholder="Video Title (e.g., Bluey Clips)" />
+              <input id="pVidUrl" placeholder="YouTube URL or 11-char ID" />
+              <button class="btn" onclick="addParentVideo()">+ Add to Watch List</button>
+            </div>
+            <div class="card">
+              <h3>Approved Videos (${state.videos.length})</h3>
+              ${state.videos.map(v => `
+                <div class="vid-row">
+                  <img src="https://img.youtube.com/vi/${v.id}/mqdefault.jpg" />
+                  <div style="flex:1;min-width:0;">
+                    <div style="font-weight:800;font-size:13px;">${v.title}</div>
+                    <div style="font-size:11px;color:var(--muted);">${v.id}</div>
+                  </div>
+                  <button class="btn red" style="flex:0 0 auto;padding:6px 10px;" onclick="removeParentVideo('${v.id}')">Remove</button>
+                </div>
+              `).join("")}
+            </div>
+          `;
+        } else {
+          pane.innerHTML = `
+            <h2 style="margin:0;">ollies_app_parent</h2>
+            ${subTabs}
+            <div class="card">
+              <h3>Viewing Parent Account</h3>
+              ${studentChips}
+            </div>
+            <div class="card">
+              <h3>Device & Access (${st.name})</h3>
+              <button class="btn ${state.videoCallActive ? 'red' : 'purple'}" onclick="state.videoCallActive=!state.videoCallActive;render()">
+                ${state.videoCallActive ? '⏹ End Video Check-In' : '📹 Video Call / Check-In'}
+              </button>
+              <div class="row">
+                <button class="btn red" onclick="curStudent().locked=true;renderKid()">Lock Tablet</button>
+                <button class="btn green" onclick="curStudent().locked=false;renderKid()">Unlock</button>
+              </div>
+              <div class="row">
+                <span>Lock Tablet QR Pairing</span>
+                <input type="checkbox" style="width:auto;" ${st.qrLocked ? 'checked' : ''} onchange="curStudent().qrLocked=this.checked;renderKid()" />
+              </div>
+              <div class="row">
+                <span>Allow Watch Tile</span>
+                <input type="checkbox" style="width:auto;" ${!st.schoolMode ? 'checked' : ''} onchange="curStudent().schoolMode=!this.checked;if(curStudent().schoolMode&&state.screen==='watch')openScreen('home');else renderKid()" />
+              </div>
+              <div class="row">
+                <button class="btn dark" onclick="showDownloadQr('kid')">📲 Kid App QR</button>
+                <button class="btn dark" onclick="showDownloadQr('teacher')">📲 Teacher App QR</button>
+              </div>
+              <button class="btn" onclick="showTeacherLinkQr()">🔗 Link Teacher to ${st.name}'s Tablet (QR)</button>
+            </div>
+            <div class="card">
+              <h3>Volume: ${st.volume}%</h3>
+              <input type="range" min="0" max="100" value="${st.volume}" oninput="curStudent().volume=+this.value;renderKid();this.previousElementSibling.textContent='Volume: '+this.value+'%'" />
+              <div class="row">
+                <button class="btn dark" onclick="curStudent().muted=true;curStudent().keepTtsOnMute=false;renderKid()">Mute</button>
+                <button class="btn dark" onclick="curStudent().muted=false;renderKid()">Unmute</button>
+              </div>
+            </div>
+            <div class="card">
+              <h3>Core Words Grid</h3>
+              <div class="row">
+                <button class="btn ${state.unmasked.size === 0 ? '' : 'dark'}" onclick="state.unmasked=new Set();render()">Show All 36</button>
+                <button class="btn ${state.unmasked.size > 0 ? '' : 'dark'}" onclick="state.unmasked=new Set(STARTER10);render()">Starter 10 (Large)</button>
+              </div>
+            </div>
+            <div class="card">
+              <h3>Food Menu & Allergy FYI</h3>
+              <input id="allergyIn" value="${st.allergyInfo}" placeholder="Allergy FYI (e.g., No peanuts)" oninput="curStudent().allergyInfo=this.value;renderKid()" />
+              <div class="row">
+                <input id="fEmoji" value="🍓" style="width:54px;" />
+                <input id="fName" placeholder="Add food..." />
+                <button class="btn" style="flex:0 0 auto;" onclick="addFood()">Add</button>
+              </div>
+              <input id="fPhoto" type="file" accept="image/*" onchange="loadFoodPhoto(this)" style="font-size:12px;" />
+            </div>
+            <div class="card">
+              <h3>${st.name}'s Teacher Mailbox (${st.notes.length})</h3>
+              ${st.notes.length === 0 ? '<div style="color:var(--muted);font-size:13px;">No notes yet. Switch to Kid + Teacher to send one.</div>' : st.notes.map(n => `<div class="note-item"><strong>${n.from}:</strong> ${n.msg}</div>`).join("")}
+            </div>
+          `;
+        }
+      } else {
+        pane.innerHTML = `
+          <h2 style="margin:0;">ollies_app_teacher</h2>
+          <div class="card">
+            <h3>All Class Tablets (${state.students.length})</h3>
+            <div class="row">
+              <span style="font-size:13px;">Keep AAC Voice Active</span>
+              <input type="checkbox" style="width:auto;" ${st.keepTtsOnMute ? 'checked' : ''} onchange="state.students.forEach(x=>x.keepTtsOnMute=this.checked);renderKid()" />
+            </div>
+            <div class="row">
+              <button class="btn red" onclick="state.students.forEach(x=>x.muted=true);renderKid()">Mute All</button>
+              <button class="btn green" onclick="state.students.forEach(x=>x.muted=false);renderKid()">Unmute All</button>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Selected Student</h3>
+            ${studentChips}
+            <div class="row">
+              <span>School Mode (Hide Watch)</span>
+              <input type="checkbox" style="width:auto;" ${st.schoolMode ? 'checked' : ''} onchange="curStudent().schoolMode=this.checked;if(curStudent().schoolMode&&state.screen==='watch')openScreen('home');else renderKid()" />
+            </div>
+            <div style="font-size:14px;">Volume: ${st.volume}%</div>
+            <input type="range" min="0" max="100" value="${st.volume}" oninput="curStudent().volume=+this.value;renderKid();this.previousElementSibling.textContent='Volume: '+this.value+'%'" />
+          </div>
+          <div class="card">
+            <h3>Suggest Video (Needs Parent Approval)</h3>
+            <input id="tVidTitle" placeholder="Video Title" />
+            <input id="tVidUrl" placeholder="YouTube URL or Video ID" />
+            <button class="btn" onclick="suggestTeacherVideo()">Send to Parent for Approval</button>
+          </div>
+          <div class="card">
+            <h3>Parent Messaging</h3>
+            <input id="tName" value="Ms. Smith" placeholder="Teacher Name" />
+            <textarea id="tNote" rows="3" placeholder="e.g., Great job using 'more' today!"></textarea>
+            <div class="row">
+              <button class="btn" onclick="sendNote(false)">Send to ${st.name}'s Parent</button>
+              <button class="btn purple" onclick="sendNote(true)">Send to All (${state.students.length})</button>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function loadFoodPhoto(input) {
+      const file = input.files && input.files[0];
+      if (!file) { pendingFoodPhoto = null; return; }
+      const reader = new FileReader();
+      reader.onload = e => { pendingFoodPhoto = e.target.result; };
+      reader.readAsDataURL(file);
+    }
+
+    function addFood() {
+      const name = document.getElementById("fName").value.trim();
+      const emoji = document.getElementById("fEmoji").value.trim() || "🍽️";
+      if (!name) return;
+      curStudent().foods.push({ name, emoji, photo: pendingFoodPhoto });
+      pendingFoodPhoto = null;
+      document.getElementById("fName").value = "";
+      const photoEl = document.getElementById("fPhoto");
+      if (photoEl) photoEl.value = "";
+      renderKid();
+    }
+
+    function sendNote(toAll) {
+      const from = document.getElementById("tName").value.trim() || "Teacher";
+      const msg = document.getElementById("tNote").value.trim();
+      if (!msg) return;
+      if (toAll) state.students.forEach(s => s.notes.unshift({ from: `${from} (All Class)`, msg }));
+      else curStudent().notes.unshift({ from, msg });
+      document.getElementById("tNote").value = "";
+      renderCtrl();
+    }
+
+    function showQr(title, data, sub) {
+      document.getElementById("qrTitle").textContent = title;
+      document.getElementById("qrImg").src = `/api/qr?data=${encodeURIComponent(data)}`;
+      document.getElementById("qrSub").textContent = sub;
+      document.getElementById("qrModal").classList.add("open");
+    }
+    function closeQr() { document.getElementById("qrModal").classList.remove("open"); }
+    function showDownloadQr(app) {
+      const base = window.location.origin + "/uat/ollies_app_" + app + "/";
+      showQr(app === "kid" ? "Download Kid App" : "Download Teacher App", base, base);
+    }
+    function showTeacherLinkQr() {
+      const st = curStudent();
+      const payload = JSON.stringify({ tabletId: "tab_" + st.id + "_sim", studentName: st.name, role: "TEACHER", sharedSecret: "SIM_DEMO_SECRET", expiresAtEpochMs: Date.now() + 300000 });
+      showQr(`Link Teacher to ${st.name}`, payload, "Scan with ollies_app_teacher (Expires in 5 min)");
+    }
+
+    function render() { renderKid(); renderCtrl(); }
+    render();
+  </script>
+</body>
+</html>

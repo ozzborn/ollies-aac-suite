@@ -1,0 +1,27 @@
+# Gradle & Android build outputs
+.gradle/
+build/
+*/build/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Local config & IDE
+local.properties
+.idea/
+*.iml
+.DS_Store
+
+# Compiled binaries & signing keys
+*.apk
+*.aab
+*.ap_
+*.dex
+*.jks
+*.keystore
+*.p12
+
+# Python / Server runtime
+__pycache__/
+*.pyc
+tts-venv/
